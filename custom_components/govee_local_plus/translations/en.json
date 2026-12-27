@@ -1,0 +1,50 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Add a Govee light",
+        "description": "Turn on LAN Control for the light in the Govee Home app first. The address is filled in if a light was found.",
+        "data": {
+          "host": "IP address"
+        },
+        "data_description": {
+          "host": "Give the light a fixed address in your router."
+        }
+      },
+      "layout": {
+        "title": "Layout",
+        "description": "Found {model}.",
+        "data": {
+          "pods": "Number of pods",
+          "segment_entities": "Add a light entity for every segment"
+        },
+        "data_description": {
+          "pods": "Count the light housings that are plugged in. You can change this later under Configure.",
+          "segment_entities": "On Prism lights a segment is 3 pods."
+        }
+      }
+    },
+    "error": {
+      "invalid_host": "Enter an IPv4 address, such as 192.168.1.50.",
+      "cannot_connect": "No answer from that address. Check that LAN Control is on in the Govee Home app.",
+      "port_in_use": "Another program is using UDP port 4002. Remove the built-in Govee lights local integration or stop govee2mqtt, then try again."
+    },
+    "abort": {
+      "already_configured": "This light is already set up."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Layout",
+        "data": {
+          "pods": "Number of pods",
+          "segment_entities": "Add a light entity for every segment"
+        }
+      }
+    },
+    "abort": {
+      "no_options": "This model has nothing to configure."
+    }
+  }
+}
