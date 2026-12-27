@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 import contextlib
 from typing import Any
 
@@ -18,7 +19,7 @@ from homeassistant.components.light import (
 )
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
-from homeassistant.helpers import config_validation as cv, entity_platform
+from homeassistant.helpers import config_validation as cv, entity_platform, entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.restore_state import RestoreEntity
 
@@ -53,6 +54,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: GoveeConfigEntry, async_
     entities: list[LightEntity] = [GoveeLight(entry)]
     if {**entry.data, **entry.options}.get(CONF_SEGMENT_ENTITIES):
         entities += [GoveeSegment(entry, device, i) for i in range(device.segments)]
+    _remove_old_segments(hass, entry, {e.unique_id for e in entities})
     async_add_entities(entities)
 
     platform = entity_platform.async_get_current_platform()
@@ -108,6 +110,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: GoveeConfigEntry, async_
     platform.async_register_entity_service(
         "send_raw", {vol.Required("frames"): vol.All(cv.ensure_list, [cv.string])}, "async_send_raw"
     )
+
+
+def _remove_old_segments(hass: HomeAssistant, entry: GoveeConfigEntry, keep: set) -> None:
+    """Drop segment entities left over from a longer run, or from turning them off."""
+    registry = er.async_get(hass)
+    prefix = f"{entry.entry_id}_segment_"
+    for old in er.async_entries_for_config_entry(registry, entry.entry_id):
+        if old.domain == "light" and old.unique_id.startswith(prefix) and old.unique_id not in keep:
+            registry.async_remove(old.entity_id)
 
 
 async def async_play(
@@ -258,7 +269,7 @@ class GoveeLight(LightEntity):
             frames.append(protocol.segment_brightness(chosen, brightness_pct))
         if not frames:
             raise ServiceValidationError("Give a color, a color temperature or a brightness")
-        await self._device.send_frames(frames)
+        await self._device.send_frames(frames, segments=chosen)
         self._device.effect = None
         self.async_write_ha_state()
 
@@ -349,16 +360,49 @@ class GoveeSegment(LightEntity, RestoreEntity):
         self._attr_rgb_color = (255, 255, 255)
 
     async def async_added_to_hass(self) -> None:
-        """Restore the last known state."""
+        """Restore the last known state, then follow the run."""
+        self._device.listeners.add(self.async_write_ha_state)
+        self._device.run_listeners.add(self._run_changed)
         if not (last := await self.async_get_last_state()):
             return
-        self._attr_is_on = last.state == "on"
+        self._attr_is_on = {"on": True, "off": False}.get(last.state)
         self._attr_brightness = last.attributes.get(ATTR_BRIGHTNESS) or 255
         if last.attributes.get("color_mode") == ColorMode.COLOR_TEMP:
             self._attr_color_mode = ColorMode.COLOR_TEMP
             self._attr_color_temp_kelvin = last.attributes.get(ATTR_COLOR_TEMP_KELVIN) or 4000
         elif rgb := last.attributes.get(ATTR_RGB_COLOR):
             self._attr_rgb_color = tuple(rgb)
+
+    async def async_will_remove_from_hass(self) -> None:
+        """Stop following."""
+        self._device.listeners.discard(self.async_write_ha_state)
+        self._device.run_listeners.discard(self._run_changed)
+
+    @property
+    def available(self) -> bool:
+        """Available when the controller is."""
+        return self._device.available
+
+    def _run_changed(self, how: str, segments: Sequence[int] | None) -> None:
+        """Something other than this entity changed these lights."""
+        if segments is not None and self._index not in segments:
+            return
+        device = self._device
+        if how == "off":
+            self._attr_is_on = False
+        elif how == "solid":
+            # One color over the whole run, so this segment has it too.
+            self._attr_is_on = True
+            self._attr_brightness = round(device.brightness * 2.55)
+            if device.kelvin:
+                self._attr_color_mode = ColorMode.COLOR_TEMP
+                self._attr_color_temp_kelvin = device.kelvin
+            else:
+                self._attr_color_mode, self._attr_rgb_color = ColorMode.RGB, device.rgb
+        else:
+            # A scene, effect, picture or segment action: what it shows can't be read back.
+            self._attr_is_on = None
+        self.async_write_ha_state()
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Light this segment."""
@@ -374,13 +418,17 @@ class GoveeSegment(LightEntity, RestoreEntity):
         else:
             color = protocol.segment_rgb(where, self._attr_rgb_color)
         percent = max(1, round(self._attr_brightness / 2.55))
-        await self._device.send_frames([color, protocol.segment_brightness(where, percent)])
+        await self._device.send_frames(
+            [color, protocol.segment_brightness(where, percent)], segments=where, tell=False
+        )
         self._attr_is_on = True
         self.async_write_ha_state()
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Black out this segment. Leaves an unlit run alone."""
         if self._device.on:
-            await self._device.send_frames([protocol.segment_rgb([self._index], (0, 0, 0))])
+            await self._device.send_frames(
+                [protocol.segment_rgb([self._index], (0, 0, 0))], segments=[self._index], tell=False
+            )
         self._attr_is_on = False
         self.async_write_ha_state()

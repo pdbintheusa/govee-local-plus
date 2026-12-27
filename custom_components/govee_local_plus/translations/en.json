@@ -13,7 +13,7 @@
       },
       "layout": {
         "title": "Layout",
-        "description": "Found {model}.",
+        "description": "Found {model}, device ID {device}. Home Assistant follows the light by this ID, so it keeps working if its IP address changes.",
         "data": {
           "pods": "Number of pods",
           "segment_entities": "Add a light entity for every segment"
@@ -40,6 +40,10 @@
         "data": {
           "pods": "Number of pods",
           "segment_entities": "Add a light entity for every segment"
+        },
+        "data_description": {
+          "pods": "Count the light housings that are plugged in. Segment entities are added or removed to match.",
+          "segment_entities": "On Prism lights a segment is 3 pods."
         }
       }
     },

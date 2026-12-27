@@ -30,6 +30,7 @@ class Hub(asyncio.DatagramProtocol):
         self._transport: asyncio.DatagramTransport | None = None
         self._devices: dict[str, GoveeDevice] = {}
         self._found: dict[str, dict] = {}
+        self._scan_lock = asyncio.Lock()
 
     @property
     def is_open(self) -> bool:
@@ -79,6 +80,7 @@ class Hub(asyncio.DatagramProtocol):
         cmd, body = parsed
         if cmd == "scan":
             self._found[addr[0]] = body
+            self._follow(str(body.get("device", "")).upper(), addr[0])
         elif cmd == "devStatus" and (device := self._devices.get(addr[0])):
             device.handle_status(body)
 
@@ -90,17 +92,32 @@ class Hub(asyncio.DatagramProtocol):
     async def scan(self, host: str | None = None, timeout: float = 6) -> dict[str, dict]:
         """Find devices by multicast, or ask one address. Returns {ip: details}.
 
-        Controllers miss many requests, so keep asking.
+        Controllers miss many requests, so keep asking. Every reply also
+        moves a known light to the address it now answers from.
         """
-        self._found = {}
-        request = protocol.message("scan", {"account_topic": "reserve"})
-        end = time.monotonic() + timeout
-        while time.monotonic() < end:
-            self.send(host or MULTICAST, request, SCAN_PORT)
-            await asyncio.sleep(0.4)
-            if host and host in self._found:
-                break
-        return dict(self._found)
+        async with self._scan_lock:
+            self._found = {}
+            request = protocol.message("scan", {"account_topic": "reserve"})
+            end = time.monotonic() + timeout
+            while time.monotonic() < end:
+                self.send(host or MULTICAST, request, SCAN_PORT)
+                await asyncio.sleep(0.4)
+                if host and host in self._found:
+                    break
+            return dict(self._found)
+
+    def _follow(self, device_id: str, host: str) -> None:
+        """A light answered a scan: if it is one of ours at a new address, move it."""
+        if not device_id:
+            return
+        for device in list(self._devices.values()):
+            if device.device_id == device_id and device.host != host:
+                _LOGGER.info("%s (%s) is now at %s", device_id, device.host, host)
+                self._devices.pop(device.host, None)
+                device.host = host
+                self._devices[host] = device
+                if device.on_moved:
+                    device.on_moved(host)
 
     def add(self, device: GoveeDevice) -> None:
         """Start routing replies to a device."""
@@ -114,9 +131,13 @@ class Hub(asyncio.DatagramProtocol):
 class GoveeDevice:
     """One controller."""
 
-    def __init__(self, hub: Hub, host: str, lights: int, segments: int) -> None:
-        """Set up; no I/O."""
+    def __init__(
+        self, hub: Hub, host: str, lights: int, segments: int, device_id: str = ""
+    ) -> None:
+        """Set up; no I/O. device_id is Govee's fixed ID, used to find the light if its IP changes."""
         self.hub, self.host = hub, host
+        self.device_id = device_id.upper()
+        self.on_moved: Callable[[str], None] | None = None
         self.lights, self.segments = lights, segments
         self.on = False
         self.brightness = 100
@@ -127,6 +148,8 @@ class GoveeDevice:
         self.speed = 1.0
         self.palette: list[RGB] | None = None  # None: each effect's own colors
         self.listeners: set[Callable[[], None]] = set()
+        # Told when the whole run changes: ("off" | "solid" | "unknown", segments or None for all)
+        self.run_listeners: set[Callable[[str, Sequence[int] | None], None]] = set()
         self._status = asyncio.Event()
         self._lock = asyncio.Lock()
         self._stream: asyncio.Task | None = None
@@ -137,6 +160,11 @@ class GoveeDevice:
         """Tell the entities that something changed."""
         for listener in list(self.listeners):
             listener()
+
+    def run_changed(self, how: str, segments: Sequence[int] | None = None) -> None:
+        """Tell the segment entities what happened to the lights under them."""
+        for listener in list(self.run_listeners):
+            listener(how, segments)
 
     @property
     def available(self) -> bool:
@@ -150,6 +178,7 @@ class GoveeDevice:
     def handle_status(self, body: dict) -> None:
         """Take in a devStatus reply."""
         color = body.get("color") or {}
+        was_on, known = self.on, self.last_seen is not None
         self.on = bool(body.get("onOff", self.on))
         self.brightness = int(body.get("brightness", self.brightness))
         # During a stream the reported color is not meaningful.
@@ -158,6 +187,9 @@ class GoveeDevice:
             self.kelvin = int(body.get("colorTemInKelvin") or 0)
         self.last_seen = time.monotonic()
         self._status.set()
+        if known and self.on != was_on:
+            # Switched by us, the app or a schedule. Back on, it shows whatever it had.
+            self.run_changed("unknown" if self.on else "off")
         self.notify()
 
     async def refresh(self, attempts: int = 8, wait: float = 0.4) -> bool:
@@ -198,6 +230,8 @@ class GoveeDevice:
             await self._confirmed("turn", {"value": int(on)}, lambda: self.on == on)
             if not self.hub.can_listen:
                 self.on = on
+        if not on:
+            self.run_changed("off")
 
     async def set_brightness(self, percent: int) -> None:
         """Set overall brightness, 1-100."""
@@ -229,11 +263,18 @@ class GoveeDevice:
             await self._confirmed("colorwc", data, done)
             if not self.hub.can_listen:
                 self.rgb, self.kelvin = rgb, kelvin
+        self.run_changed("solid")
 
     # --- undocumented commands: the device gives no confirmation ------------
 
-    async def send_frames(self, frames: Sequence[bytes]) -> None:
-        """Send ptReal frames three times, because single packets are often missed."""
+    async def send_frames(
+        self, frames: Sequence[bytes], segments: Sequence[int] | None = None, tell: bool = True
+    ) -> None:
+        """Send ptReal frames three times, because single packets are often missed.
+
+        segments: the ones these frames change (None: the whole run). tell=False when
+        the segment entity sending them keeps track itself.
+        """
         await self.stop_stream()
         if not self.on:
             await self.turn(True)
@@ -242,6 +283,8 @@ class GoveeDevice:
             for _ in range(3):
                 self.hub.send(self.host, datagram)
                 await asyncio.sleep(0.15)
+        if tell:
+            self.run_changed("unknown", segments)
 
     async def play_scene(self, name: str, code: int, param: str) -> None:
         """Play one of Govee's scenes."""
@@ -276,6 +319,7 @@ class GoveeDevice:
             if not self.on:
                 await self.turn(True)
             self._stream = asyncio.create_task(self._run_stream(draw))
+        self.run_changed("unknown")
 
     async def _run_stream(self, draw: Callable[[float], Sequence[RGB]]) -> None:
         try:

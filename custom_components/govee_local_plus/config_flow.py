@@ -12,7 +12,7 @@ from homeassistant.const import CONF_HOST
 from homeassistant.core import callback
 
 from . import async_get_hub, async_release_hub
-from .const import CONF_PODS, CONF_SEGMENT_ENTITIES, CONF_SKU, DOMAIN
+from .const import CONF_DEVICE, CONF_PODS, CONF_SEGMENT_ENTITIES, CONF_SKU, DOMAIN
 from .models import Profile, profile_for
 
 
@@ -70,7 +70,11 @@ class GoveeConfigFlow(ConfigFlow, domain=DOMAIN):
     async def _identified(self, host: str, info: dict) -> ConfigFlowResult:
         await self.async_set_unique_id(info.get("device") or host)
         self._abort_if_unique_id_configured(updates={CONF_HOST: host})
-        self._data = {CONF_HOST: host, CONF_SKU: str(info.get("sku", "")).upper()}
+        self._data = {
+            CONF_HOST: host,
+            CONF_SKU: str(info.get("sku", "")).upper(),
+            CONF_DEVICE: str(info.get("device", "")).upper(),
+        }
         if profile_for(self._data[CONF_SKU]).has_layout:
             return await self.async_step_layout()
         return self._create()
@@ -84,7 +88,10 @@ class GoveeConfigFlow(ConfigFlow, domain=DOMAIN):
         return self.async_show_form(
             step_id="layout",
             data_schema=_layout(profile_for(sku), {}),
-            description_placeholders={"model": f"{sku} {profile_for(sku).name}"},
+            description_placeholders={
+                "model": f"{sku} {profile_for(sku).name}",
+                "device": self._data[CONF_DEVICE] or "unknown",
+            },
         )
 
     def _create(self) -> ConfigFlowResult:
