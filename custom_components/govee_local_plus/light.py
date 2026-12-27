@@ -125,7 +125,7 @@ async def async_play(
 async def _play(device: GoveeDevice, scenes: dict[str, list], name: str) -> None:
     if name in scenes:
         code, param = scenes[name]
-        # Some scenes have fixed colours (no parameters, or another layout): play them as they are.
+        # Some scenes have fixed colors (no parameters, or another layout): play them as they are.
         if device.palette and param:
             with contextlib.suppress(ValueError):
                 param = protocol.recolor_scene(param, device.palette)
@@ -181,12 +181,12 @@ class GoveeLight(LightEntity):
 
     @property
     def color_mode(self) -> ColorMode:
-        """White or colour."""
+        """White or color."""
         return ColorMode.COLOR_TEMP if self._device.kelvin else ColorMode.RGB
 
     @property
     def rgb_color(self) -> tuple[int, int, int]:
-        """Current colour."""
+        """Current color."""
         return self._device.rgb
 
     @property
@@ -203,13 +203,13 @@ class GoveeLight(LightEntity):
         return EFFECT_OFF if name is None else LIVE + name if name in EFFECTS else name
 
     async def async_turn_on(self, **kwargs: Any) -> None:
-        """Turn on, with optional brightness and colour or effect."""
+        """Turn on, with optional brightness and color or effect."""
         device = self._device
         if not device.on:
             await device.turn(True)
         if ATTR_BRIGHTNESS in kwargs:
             await device.set_brightness(round(kwargs[ATTR_BRIGHTNESS] / 2.55))
-        # Saved Home Assistant scenes send the effect and the colour together: the effect wins.
+        # Saved Home Assistant scenes send the effect and the color together: the effect wins.
         effect = kwargs.get(ATTR_EFFECT)
         if effect and effect not in (self._attr_effect_list or []):
             raise ServiceValidationError(f"Unknown effect: {effect}")
@@ -243,7 +243,7 @@ class GoveeLight(LightEntity):
         color_temp_kelvin: int | None = None,
         brightness_pct: int | None = None,
     ) -> None:
-        """Colour some segments."""
+        """Color some segments."""
         self._need(self._profile.pods_per_segment, "Segments are")
         try:
             chosen = protocol.parse_ranges(segments, self._device.segments)
@@ -257,13 +257,13 @@ class GoveeLight(LightEntity):
         if brightness_pct is not None:
             frames.append(protocol.segment_brightness(chosen, brightness_pct))
         if not frames:
-            raise ServiceValidationError("Give a colour, a colour temperature or a brightness")
+            raise ServiceValidationError("Give a color, a color temperature or a brightness")
         await self._device.send_frames(frames)
         self._device.effect = None
         self.async_write_ha_state()
 
     async def async_set_pixels(self, pixels: str, unit: str, speed: int, method: str) -> None:
-        """Colour individual pods or beams."""
+        """Color individual pods or beams."""
         size = self._profile.beams_per_pod if unit == "pod" else 1
         try:
             chosen = protocol.parse_pixels(pixels, self._device.lights // size)
@@ -275,9 +275,9 @@ class GoveeLight(LightEntity):
     async def async_set_pattern(
         self, colors: list, width: int, unit: str, speed: int, method: str
     ) -> None:
-        """Repeat colours along the run."""
+        """Repeat colors along the run."""
         if not colors:
-            raise ServiceValidationError("Give at least one colour")
+            raise ServiceValidationError("Give at least one color")
         width = max(1, width) * (self._profile.beams_per_pod if unit == "pod" else 1)
         await self._show(protocol.pattern(colors, width, self._device.lights), speed, method)
 
@@ -298,23 +298,23 @@ class GoveeLight(LightEntity):
     async def async_play_live_effect(
         self, effect: str, colors: list | None = None, speed: float | None = None
     ) -> None:
-        """Stream an effect with your own colours and speed."""
+        """Stream an effect with your own colors and speed."""
         self._need(self._profile.live, "Live streaming is")
         await self._device.play_live(effect, colors or self._device.palette, speed)
         self._device.notify()
 
     async def async_play_scene(self, scene: str, colors: list | None = None) -> None:
-        """Play a Govee scene, optionally in your own colours."""
+        """Play a Govee scene, optionally in your own colors."""
         if scene not in self._scenes:
             raise ServiceValidationError(f"This model has no scene called {scene}")
         code, param = self._scenes[scene]
         if colors:
             if not param:
-                raise ServiceValidationError(f"The colours of {scene} are fixed")
+                raise ServiceValidationError(f"The colors of {scene} are fixed")
             try:
                 param = protocol.recolor_scene(param, colors)
             except ValueError as err:
-                raise ServiceValidationError(f"Can't recolour {scene}: {err}") from err
+                raise ServiceValidationError(f"Can't recolor {scene}: {err}") from err
         await self._device.play_scene(scene, code, param)
         self.async_write_ha_state()
 

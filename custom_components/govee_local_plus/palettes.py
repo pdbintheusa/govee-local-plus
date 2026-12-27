@@ -1,4 +1,4 @@
-"""Colour palettes that can be layered onto any scene or live effect."""
+"""Color palettes that can be layered onto any scene or live effect."""
 
 from __future__ import annotations
 

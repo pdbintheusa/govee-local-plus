@@ -1,6 +1,6 @@
 set_segments:
   name: Set segments
-  description: Colour some segments and leave the rest as they are.
+  description: Color some segments and leave the rest as they are.
   target: &target
     entity:
       integration: govee_local_plus
@@ -13,18 +13,18 @@ set_segments:
       example: "1-3,7"
       selector: {text: }
     rgb_color:
-      name: Colour
+      name: Color
       selector: {color_rgb: }
     color_temp_kelvin:
-      name: Colour temperature
-      description: True white. Use instead of a colour.
+      name: Color temperature
+      description: True white. Use instead of a color.
       selector: {number: {min: 2000, max: 9000, unit_of_measurement: K}}
     brightness_pct:
       name: Brightness
       selector: {number: {min: 0, max: 100, unit_of_measurement: "%"}}
 set_pixels:
   name: Set pixels
-  description: Colour individual pods or beams. Any you don't list are off.
+  description: Color individual pods or beams. Any you don't list are off.
   target: *target
   fields:
     pixels:
@@ -49,18 +49,18 @@ set_pixels:
       selector: {select: {options: [picture, stream]}}
 set_pattern:
   name: Set pattern
-  description: Repeat a list of colours along the run.
+  description: Repeat a list of colors along the run.
   target: *target
   fields:
     colors: &colors
-      name: Colours
+      name: Colors
       description: A list of [red, green, blue] values.
       required: true
       example: "[[255, 0, 0], [0, 255, 0]]"
       selector: {object: }
     width:
       name: Width
-      description: Pods or beams per colour.
+      description: Pods or beams per color.
       default: 1
       selector: {number: {min: 1, max: 100}}
     unit: *unit
@@ -68,7 +68,7 @@ set_pattern:
     method: *method
 play_live_effect:
   name: Play live effect
-  description: Stream an animation from Home Assistant with your own colours.
+  description: Stream an animation from Home Assistant with your own colors.
   target: *target
   fields:
     effect:
@@ -78,7 +78,7 @@ play_live_effect:
         select:
           options: [Chase, Comet, Twinkle, Color flow, Rainbow flow, Breathe, Fire, Snow sparkle, Color wipe]
     colors:
-      name: Colours
+      name: Colors
       description: A list of [red, green, blue] values.
       example: "[[255, 0, 0], [0, 255, 0]]"
       selector: {object: }
@@ -87,7 +87,7 @@ play_live_effect:
       selector: {number: {min: 0.1, max: 5, step: 0.1}}
 play_scene:
   name: Play scene
-  description: Play a Govee scene, optionally in your own colours.
+  description: Play a Govee scene, optionally in your own colors.
   target: *target
   fields:
     scene:
@@ -97,8 +97,8 @@ play_scene:
       example: Aurora
       selector: {text: }
     colors:
-      name: Colours
-      description: Up to 8 [red, green, blue] values. They replace the scene's colours and keep its motion.
+      name: Colors
+      description: Up to 8 [red, green, blue] values. They replace the scene's colors and keep its motion.
       example: "[[255, 0, 0], [255, 255, 255]]"
       selector: {object: }
 save_palette:
@@ -112,10 +112,10 @@ save_palette:
     name:
       name: Name
       required: true
-      example: Team colours
+      example: Team colors
       selector: {text: }
     colors:
-      name: Colours
+      name: Colors
       description: 1 to 8 [red, green, blue] values.
       required: true
       example: "[[0, 60, 255], [255, 120, 0]]"

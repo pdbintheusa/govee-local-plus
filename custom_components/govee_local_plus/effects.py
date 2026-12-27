@@ -27,13 +27,13 @@ def _noise(*key: int) -> float:
 
 
 def _chase(t: float, n: int, colors: Sequence[RGB]) -> Frame:
-    """One pod (three beams) per colour, marching along."""
+    """One pod (three beams) per color, marching along."""
     step = int(t * 6)
     return [colors[((i - step) // 3) % len(colors)] for i in range(n)]
 
 
 def _comet(t: float, n: int, colors: Sequence[RGB]) -> Frame:
-    """One comet per colour, with a fading tail."""
+    """One comet per color, with a fading tail."""
     out = [BLACK] * n
     tail = max(4, n // 8)
     for k, color in enumerate(colors):
@@ -47,7 +47,7 @@ def _comet(t: float, n: int, colors: Sequence[RGB]) -> Frame:
 
 
 def _twinkle(t: float, n: int, colors: Sequence[RGB]) -> Frame:
-    """Every light fades in and out on its own clock, in a new colour each time."""
+    """Every light fades in and out on its own clock, in a new color each time."""
     out = []
     for i in range(n):
         local = t * (0.25 + 0.35 * _noise(i, 1)) + _noise(i, 2)
@@ -68,7 +68,7 @@ def _flow(t: float, n: int, colors: Sequence[RGB]) -> Frame:
 
 
 def _rainbow(t: float, n: int, colors: Sequence[RGB]) -> Frame:
-    """Full colour wheel, drifting. Ignores the palette."""
+    """Full color wheel, drifting. Ignores the palette."""
     out = []
     for i in range(n):
         rgb = colorsys.hsv_to_rgb((i / n - t * 0.08) % 1.0, 1, 1)
@@ -77,14 +77,14 @@ def _rainbow(t: float, n: int, colors: Sequence[RGB]) -> Frame:
 
 
 def _breathe(t: float, n: int, colors: Sequence[RGB]) -> Frame:
-    """The whole run swells and fades, one colour per breath."""
+    """The whole run swells and fades, one color per breath."""
     phase = t * 0.25
     level = 0.05 + 0.95 * math.sin((phase % 1.0) * math.pi) ** 2
     return [_scale(colors[int(phase) % len(colors)], level)] * n
 
 
 def _fire(t: float, n: int, colors: Sequence[RGB]) -> Frame:
-    """Uneven flicker between palette colours."""
+    """Uneven flicker between palette colors."""
     out = []
     for i in range(n):
         local = t * 7 + _noise(i, 4)
@@ -98,7 +98,7 @@ def _fire(t: float, n: int, colors: Sequence[RGB]) -> Frame:
 
 
 def _snow(t: float, n: int, colors: Sequence[RGB]) -> Frame:
-    """First colour as a dim base, with quick sparkles of the others."""
+    """First color as a dim base, with quick sparkles of the others."""
     base, sparks = _scale(colors[0], 0.25), colors[1:] or colors
     out = [base] * n
     tick = t * 5
@@ -112,7 +112,7 @@ def _snow(t: float, n: int, colors: Sequence[RGB]) -> Frame:
 
 
 def _wipe(t: float, n: int, colors: Sequence[RGB]) -> Frame:
-    """Each colour paints over the previous one."""
+    """Each color paints over the previous one."""
     phase = t * 0.35
     k, edge = int(phase), (phase % 1.0) * n
     return [colors[(k + 1 if i < edge else k) % len(colors)] for i in range(n)]

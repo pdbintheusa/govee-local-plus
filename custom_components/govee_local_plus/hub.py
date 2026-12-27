@@ -125,7 +125,7 @@ class GoveeDevice:
         self.effect: str | None = None
         self.last_seen: float | None = None
         self.speed = 1.0
-        self.palette: list[RGB] | None = None  # None: each effect's own colours
+        self.palette: list[RGB] | None = None  # None: each effect's own colors
         self.listeners: set[Callable[[], None]] = set()
         self._status = asyncio.Event()
         self._lock = asyncio.Lock()
@@ -152,7 +152,7 @@ class GoveeDevice:
         color = body.get("color") or {}
         self.on = bool(body.get("onOff", self.on))
         self.brightness = int(body.get("brightness", self.brightness))
-        # During a stream the reported colour is not meaningful.
+        # During a stream the reported color is not meaningful.
         if not self._stream:
             self.rgb = tuple(int(color.get(k, 0)) for k in "rgb")
             self.kelvin = int(body.get("colorTemInKelvin") or 0)
@@ -210,7 +210,7 @@ class GoveeDevice:
                 self.brightness = percent
 
     async def set_color(self, rgb: RGB) -> None:
-        """One colour everywhere."""
+        """One color everywhere."""
         await self._color(tuple(rgb), 0)
 
     async def set_white(self, kelvin: int) -> None:
@@ -249,7 +249,7 @@ class GoveeDevice:
         self.effect = name
 
     async def show_picture(self, colors: Sequence[RGB], speed: int = 0) -> None:
-        """Store one colour per light in the controller."""
+        """Store one color per light in the controller."""
         await self.send_frames(protocol.picture(colors, speed))
         self.effect = None
 

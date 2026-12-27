@@ -4,7 +4,7 @@
 2. Run tools/fetch_scenes.py <SKU> to get its scenes, if scenes worked.
 3. Add a Profile with the numbers from the probe report.
 
-A model that isn't listed gets on/off, brightness, colour and white.
+A model that isn't listed gets on/off, brightness, color and white.
 """
 
 from __future__ import annotations
@@ -19,8 +19,8 @@ class Profile:
     name: str
     scenes: str | None = None  # file in scenes/, without .json
     live: bool = False  # razer streaming
-    pictures: bool = False  # stored pattern, one colour per beam
-    beams_per_pod: int = 1  # separately coloured lights in one housing
+    pictures: bool = False  # stored pattern, one color per beam
+    beams_per_pod: int = 1  # separately colored lights in one housing
     pods_per_segment: int = 0  # 0: no segments
     default_pods: int = 1
 
@@ -31,7 +31,7 @@ class Profile:
 
     @property
     def max_pods(self) -> int:
-        """One frame carries at most 255 colours."""
+        """One frame carries at most 255 colors."""
         return 255 // self.beams_per_pod
 
     def segments(self, pods: int) -> int:

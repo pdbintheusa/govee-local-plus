@@ -88,7 +88,7 @@ class PaletteSelect(SelectEntity, RestoreEntity):
         if not name or name == ORIGINAL or name in PALETTES:
             raise ServiceValidationError(f"'{name}' is empty or a built-in name")
         if not 1 <= len(colors) <= 8:
-            raise ServiceValidationError("A palette has 1 to 8 colours")
+            raise ServiceValidationError("A palette has 1 to 8 colors")
         await self._store({**self._saved, name: [list(c) for c in colors]})
 
     async def async_delete_palette(self, name: str) -> None:

@@ -82,14 +82,14 @@ def scene(code: int, param_b64: str) -> list[bytes]:
 
 # A scene is a stack of layers: <count> then, per layer, <length> and
 #   5 bytes of settings, <n>, n blocks of 6 bytes (brightness), 3 bytes of settings,
-#   <colour count>, <RGB...>, 7 bytes of movement settings.
+#   <color count>, <RGB...>, 7 bytes of movement settings.
 # Worked out from Govee's H707C library, where all 106 scenes with parameters fit exactly.
 _AFTER_COLORS = 7
 _MAX_LAYER_COLORS = 8  # the most any of Govee's own layers has
 
 
 def colors_at(layer: bytes) -> int:
-    """Position of a layer's colour count."""
+    """Position of a layer's color count."""
     return 9 + 6 * layer[5]
 
 
@@ -116,7 +116,7 @@ def scene_layers(param: bytes) -> list[bytes]:
 def recolor_scene(param_b64: str, palette: Sequence[RGB]) -> str:
     """Put a palette on a scene and keep its motion.
 
-    One-colour layers take the next palette colour, others take the whole palette.
+    One-color layers take the next palette color, others take the whole palette.
     All-black layers stay black, since they are there to be dark.
     """
     colors = [tuple(c) for c in palette[:_MAX_LAYER_COLORS]]
@@ -153,7 +153,7 @@ def _mask(segments: Iterable[int]) -> bytes:
 
 
 def segment_rgb(segments: Iterable[int], rgb: Sequence[int]) -> bytes:
-    """Set the colour of some segments."""
+    """Set the color of some segments."""
     return frame(b"\x33\x05\x15\x01" + bytes(rgb) + bytes(5) + _mask(segments))
 
 
@@ -174,7 +174,7 @@ def segment_brightness(segments: Iterable[int], percent: int) -> bytes:
 
 
 def picture(colors: Sequence[RGB], speed: int = 0, brightness: int = 100) -> list[bytes]:
-    """One colour per light, stored by the controller. speed > 0 makes it travel."""
+    """One color per light, stored by the controller. speed > 0 makes it travel."""
     if not 1 <= len(colors) <= MAX_LIGHTS:
         raise ValueError(f"a picture needs 1-{MAX_LIGHTS} lights")
     groups: dict[RGB, list[int]] = {}
@@ -186,14 +186,14 @@ def picture(colors: Sequence[RGB], speed: int = 0, brightness: int = 100) -> lis
         body += bytes([len(lights), *color, *lights])
     frames = [*multi_frame(3, body), frame(b"\x33\x05\x0a\x52\x00\x03")]
     if len(pt_real(frames)) > MAX_DATAGRAM:
-        raise ValueError("too many different colours for a stored picture; use method: stream")
+        raise ValueError("too many different colors for a stored picture; use method: stream")
     return frames
 
 
 def stream_frame(colors: Sequence[RGB]) -> bytes:
-    """One live frame. The controller spreads N colours evenly over the whole run."""
+    """One live frame. The controller spreads N colors evenly over the whole run."""
     if not 1 <= len(colors) <= MAX_LIGHTS:
-        raise ValueError(f"a stream frame needs 1-{MAX_LIGHTS} colours")
+        raise ValueError(f"a stream frame needs 1-{MAX_LIGHTS} colors")
     payload = bytes([0, len(colors)]) + b"".join(bytes(c) for c in colors)
     packet = b"\xbb" + len(payload).to_bytes(2, "big") + b"\xb0" + payload
     return packet + bytes([_xor(packet)])
@@ -216,7 +216,7 @@ def parse_ranges(text: str, count: int) -> list[int]:
 
 
 def parse_pixels(text: str, count: int) -> list[RGB]:
-    """'1-3:ff0000 5,7:00ff00' to one colour per light; unlisted lights are off."""
+    """'1-3:ff0000 5,7:00ff00' to one color per light; unlisted lights are off."""
     colors: list[RGB] = [(0, 0, 0)] * count
     for item in str(text).split():
         lights, sep, value = item.partition(":")
@@ -229,7 +229,7 @@ def parse_pixels(text: str, count: int) -> list[RGB]:
 
 
 def pattern(colors: Sequence[RGB], width: int, count: int) -> list[RGB]:
-    """Repeat colours along the run, each `width` lights wide."""
+    """Repeat colors along the run, each `width` lights wide."""
     if not colors:
-        raise ValueError("a pattern needs at least one colour")
+        raise ValueError("a pattern needs at least one color")
     return [tuple(colors[(i // max(1, width)) % len(colors)]) for i in range(count)]
