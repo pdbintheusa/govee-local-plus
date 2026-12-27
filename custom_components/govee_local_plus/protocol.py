@@ -2,7 +2,7 @@
 
 Documented by Govee: turn, brightness, colorwc, devStatus, scan.
 Undocumented, worked out by the community on sibling models: ptReal (scenes,
-segments, pictures) and razer (live pixel streaming). See README for credits.
+segments, pictures) and razer (live pixel streaming). See README.
 """
 
 from __future__ import annotations

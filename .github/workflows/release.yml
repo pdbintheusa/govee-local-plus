@@ -1,0 +1,36 @@
+name: Release
+
+# A tag v<version> pushed to the GitHub mirror becomes a GitHub release, which HACS
+# offers as an update. Mirrored tags don't create releases on their own.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    # Only on GitHub: Gitea Actions also reads .github/workflows.
+    if: github.server_url == 'https://github.com'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tag matches manifest.json
+        run: |
+          version=$(python3 -c "import json; print(json.load(open('custom_components/govee_local_plus/manifest.json'))['version'])")
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag is $GITHUB_REF_NAME but manifest.json says $version"
+            exit 1
+          fi
+
+      - name: Offline tests
+        run: |
+          python3 tests/check.py custom_components/govee_local_plus
+          python3 tests/sim.py custom_components/govee_local_plus
+
+      - name: Publish the release
+        run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes --title "$GITHUB_REF_NAME"
+        env:
+          GH_TOKEN: ${{ github.token }}
